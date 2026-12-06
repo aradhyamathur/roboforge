@@ -24,7 +24,10 @@ async function until(fn, what, ms = 8000) { const t = Date.now(); while (Date.no
   d.querySelector('#np-loc').value = '/tmp/rfproj/ui_test_bot';
   click(d.querySelector('[data-preset="mixed"]'));
   const st = () => d.querySelector('#np-status').textContent;
-  await until(() => /SDKs: ros2-jazzy, moveit, nav2, slam-toolbox, px4-1\.16, gazebo, mavsdk\./.test(st()), 'plan status: ' + st());
+  // The default distro depends on the machine ($ROS_DISTRO, /opt/ros); it must be a ROS 2 one.
+  const ros2 = d.querySelector('#np-ros').value;
+  if (!/^ros2-/.test(ros2)) throw new Error('default ROS distro is not ROS 2: ' + ros2);
+  await until(() => st().includes('SDKs: ' + ros2 + ', moveit, nav2, slam-toolbox, px4-1.16, gazebo, mavsdk.'), 'plan status: ' + st());
   const checked = [...d.querySelectorAll('.comp input:checked')].map((c) => c.dataset.id);
   console.log('2 preset mixed -> modules', checked.join(','));
   // ROS-only modules must explain themselves when ROS is taken away

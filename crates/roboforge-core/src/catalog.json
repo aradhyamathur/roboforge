@@ -1,5 +1,67 @@
 {
  "schema": 1,
+ "ros_distros": [
+  {
+   "name": "noetic",
+   "ros_version": 1,
+   "lts": true
+  },
+  {
+   "name": "humble",
+   "ros_version": 2,
+   "lts": true
+  },
+  {
+   "name": "jazzy",
+   "ros_version": 2,
+   "lts": true,
+   "default": true
+  },
+  {
+   "name": "kilted",
+   "ros_version": 2
+  },
+  {
+   "name": "lyrical",
+   "ros_version": 2,
+   "lts": true
+  },
+  {
+   "name": "rolling",
+   "ros_version": 2
+  }
+ ],
+ "ros_recipes": {
+  "1": {
+   "channels": [
+    "robostack-{distro}"
+   ],
+   "specs": [
+    "ros-{distro}-desktop",
+    "catkin_tools",
+    "compilers",
+    "cmake",
+    "make",
+    "ninja",
+    "pkg-config"
+   ]
+  },
+  "2": {
+   "channels": [
+    "robostack-{distro}"
+   ],
+   "specs": [
+    "ros-{distro}-desktop",
+    "colcon-common-extensions",
+    "rosdep",
+    "compilers",
+    "cmake",
+    "make",
+    "ninja",
+    "pkg-config"
+   ]
+  }
+ },
  "components": [
   {
    "id": "roboforge-sdk",
@@ -16,155 +78,6 @@
    ],
    "env": {
     "PYTHONPATH": "{home}/sdk/python${PYTHONPATH:+:$PYTHONPATH}"
-   }
-  },
-  {
-   "id": "ros1-noetic",
-   "name": "ROS 1 Noetic",
-   "category": "ros",
-   "version": "noetic",
-   "group": "ros",
-   "distro": "noetic",
-   "ros_version": 1,
-   "summary": "ROS 1 desktop via RoboStack. Runs on any modern distro, no Ubuntu 20.04 needed.",
-   "conda": {
-    "channels": [
-     "robostack-noetic"
-    ],
-    "specs": [
-     "ros-noetic-desktop",
-     "catkin_tools",
-     "compilers",
-     "cmake",
-     "make",
-     "ninja",
-     "pkg-config"
-    ]
-   }
-  },
-  {
-   "id": "ros2-humble",
-   "name": "ROS 2 Humble",
-   "category": "ros",
-   "version": "humble",
-   "group": "ros",
-   "distro": "humble",
-   "ros_version": 2,
-   "summary": "ROS 2 Humble desktop (LTS) via RoboStack.",
-   "conda": {
-    "channels": [
-     "robostack-humble"
-    ],
-    "specs": [
-     "ros-humble-desktop",
-     "colcon-common-extensions",
-     "rosdep",
-     "compilers",
-     "cmake",
-     "make",
-     "ninja",
-     "pkg-config"
-    ]
-   }
-  },
-  {
-   "id": "ros2-jazzy",
-   "name": "ROS 2 Jazzy",
-   "category": "ros",
-   "version": "jazzy",
-   "group": "ros",
-   "distro": "jazzy",
-   "ros_version": 2,
-   "summary": "ROS 2 Jazzy desktop (LTS) via RoboStack.",
-   "conda": {
-    "channels": [
-     "robostack-jazzy"
-    ],
-    "specs": [
-     "ros-jazzy-desktop",
-     "colcon-common-extensions",
-     "rosdep",
-     "compilers",
-     "cmake",
-     "make",
-     "ninja",
-     "pkg-config"
-    ]
-   }
-  },
-  {
-   "id": "ros2-kilted",
-   "name": "ROS 2 Kilted",
-   "category": "ros",
-   "version": "kilted",
-   "group": "ros",
-   "distro": "kilted",
-   "ros_version": 2,
-   "summary": "ROS 2 Kilted desktop via RoboStack.",
-   "conda": {
-    "channels": [
-     "robostack-kilted"
-    ],
-    "specs": [
-     "ros-kilted-desktop",
-     "colcon-common-extensions",
-     "rosdep",
-     "compilers",
-     "cmake",
-     "make",
-     "ninja",
-     "pkg-config"
-    ]
-   }
-  },
-  {
-   "id": "ros2-lyrical",
-   "name": "ROS 2 Lyrical",
-   "category": "ros",
-   "version": "lyrical",
-   "group": "ros",
-   "distro": "lyrical",
-   "ros_version": 2,
-   "summary": "ROS 2 Lyrical desktop via RoboStack.",
-   "conda": {
-    "channels": [
-     "robostack-lyrical"
-    ],
-    "specs": [
-     "ros-lyrical-desktop",
-     "colcon-common-extensions",
-     "rosdep",
-     "compilers",
-     "cmake",
-     "make",
-     "ninja",
-     "pkg-config"
-    ]
-   }
-  },
-  {
-   "id": "ros2-rolling",
-   "name": "ROS 2 Rolling",
-   "category": "ros",
-   "version": "rolling",
-   "group": "ros",
-   "distro": "rolling",
-   "ros_version": 2,
-   "summary": "ROS 2 Rolling desktop via RoboStack.",
-   "conda": {
-    "channels": [
-     "robostack-rolling"
-    ],
-    "specs": [
-     "ros-rolling-desktop",
-     "colcon-common-extensions",
-     "rosdep",
-     "compilers",
-     "cmake",
-     "make",
-     "ninja",
-     "pkg-config"
-    ]
    }
   },
   {

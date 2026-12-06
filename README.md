@@ -9,7 +9,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/IDE-Rust%20%2B%20Tauri-orange">
   <img alt="Python 3.10+" src="https://img.shields.io/badge/SDK-Python%203.10%2B-blue">
   <img alt="C++17" src="https://img.shields.io/badge/controllers-C%2B%2B17-00599C">
-  <img alt="ROS 2 Jazzy" src="https://img.shields.io/badge/ROS%202-Jazzy%20tested-22314E">
+  <img alt="ROS 2 Jazzy and Lyrical" src="https://img.shields.io/badge/ROS%202-Jazzy%20%7C%20Lyrical%20tested-22314E">
   <img alt="PX4" src="https://img.shields.io/badge/PX4%20SITL-flown-brightgreen">
   <img alt="Status" src="https://img.shields.io/badge/status-v0.1-yellow">
 </p>
@@ -44,9 +44,17 @@ RoboForge is two things that work together:
 **The IDE**
 
 ```bash
-cargo build --release --features desktop   # native window (needs libwebkit2gtk-4.1-dev)
+cargo build --release --features desktop   # native window (needs the system libraries below)
 cargo build --release                      # or: browser mode, no system libraries needed
 ./target/release/roboforge                 # opens the IDE; --browser to use a browser tab
+```
+
+The native window is Tauri, which links GTK 3 and WebKitGTK. On Ubuntu/Debian:
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+  libjavascriptcoregtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev \
+  build-essential pkg-config libssl-dev
 ```
 
 Then **New ▸ Build on the RoboForge SDK**, pick *MuJoCo + MAVLink*, press
@@ -286,6 +294,10 @@ The plan is in [`docs/plans/sdk-framework-plan.md`](docs/plans/sdk-framework-pla
   RoboStack conda channels, so no distro is tied to an Ubuntu release and any
   number can be installed at once. A system ROS in `/opt/ros` is used when
   present and the environment is not synced.
+- Every ROS install under `/opt/ros` (and the folders in `ROBOFORGE_ROS_ROOTS`)
+  is detected at startup, including distros newer than the catalog, and marked
+  *installed* in the IDE. New projects default to `$ROS_DISTRO`, else the
+  installed distro, else Jazzy. `roboforge distros` lists them.
 - An environment's name is derived from its component set
   (`mujoco__ros2-jazzy`). Two projects with the same selection share it; a
   different selection can never modify it.
@@ -380,6 +392,13 @@ MoveIt, Nav2, Gazebo, MuJoCo, Isaac Sim, Isaac Lab, PyTorch (CUDA/CPU),
 PyTorch3D, gsplat, Open3D, slam_toolbox, MonoGS, SplaTAM, ORB-SLAM3 and the
 RoboForge SDK. To change a version or add an SDK, copy that file to
 `~/.roboforge/catalog.json` and edit it; no rebuild needed.
+
+ROS distros are a table, not a component each: a new distro is one line in
+`ros_distros` (`{"name": "lyrical", "ros_version": 2, "lts": true}`), and its
+component (`ros2-lyrical`) is built from the recipe for its ROS version in
+`ros_recipes`, where `{distro}` expands. A component with the same id in
+`components` replaces the generated one when a distro needs its own recipe;
+`"default": true` picks the distro used when nothing is installed.
 
 Presets: `ros2`, `ros1`, `px4`, `mujoco`, `ros2-px4`, `ros2-mujoco`,
 `manipulation`, `navigation`, `mixed`, `full`, `isaac`, `vision3d`, `gs-slam`.
