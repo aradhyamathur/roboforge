@@ -480,6 +480,7 @@ fn api(ctx: &Ctx, req: &Req, b: &Value) -> Result<Value, String> {
                 "catalog_override": home.catalog_override().exists(),
                 "default_dir": default_dir.to_string_lossy(),
                 "catalog": cat,
+                "default_ros": { "1": cat.default_ros(1).map(|c| &c.id), "2": cat.default_ros(2).map(|c| &c.id) },
                 "presets": PRESETS,
                 "modules": reg.modules.iter().map(|m| &m.def).collect::<Vec<_>>(),
                 "modules_dir": home.modules_dir().to_string_lossy(),
@@ -654,7 +655,7 @@ fn api(ctx: &Ctx, req: &Req, b: &Value) -> Result<Value, String> {
             }
             // A colcon/catkin workspace keeps its ROS kind; anything else is a plain app folder.
             let is_ros = !ros_packages(&source).is_empty();
-            let ros = b.get("ros").and_then(Value::as_str).filter(|r| !r.is_empty()).map(String::from).or_else(|| is_ros.then(|| "ros2-jazzy".to_string()));
+            let ros = b.get("ros").and_then(Value::as_str).filter(|r| !r.is_empty()).map(String::from).or_else(|| is_ros.then(|| cat.default_ros(2).map(|c| c.id.clone())).flatten());
             let v2 = ros.as_deref().map(|r| !r.starts_with("ros1"));
             let kind = match (is_ros, v2) { (true, Some(false)) => "ros1", (true, _) => "ros2", _ => "app" };
             let base = expand_tilde("~/roboforge-projects");

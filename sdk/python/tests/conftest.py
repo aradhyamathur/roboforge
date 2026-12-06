@@ -5,7 +5,9 @@ import pytest
 
 # Keep any ROS traffic from these tests on this machine and off the default domain.
 os.environ.setdefault("ROS_DOMAIN_ID", "87")
-os.environ.setdefault("ROS_LOCALHOST_ONLY", "1")
+os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")  # Jazzy and newer
+if os.environ.get("ROS_DISTRO") in (None, "", "humble"):
+    os.environ.setdefault("ROS_LOCALHOST_ONLY", "1")  # Humble; deprecated after it
 
 
 @pytest.fixture

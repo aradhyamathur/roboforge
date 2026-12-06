@@ -28,9 +28,11 @@ USAGE
                                            window; --browser opens a browser tab instead
   roboforge presets                        list project presets
   roboforge modules                        list modules you can mix into a project
+  roboforge distros                        list ROS distros, which are installed, and the default
   roboforge new <preset> <dir> [--name N] [--ros DISTRO] [--modules a,b] [--with sdk,sdk]
                 [--workspace PATH]         put the ROS package into an existing workspace
-  roboforge init [dir] [--ros DISTRO] [--name N]
+  roboforge init [dir] [--ros DISTRO] [--name N]   (DISTRO: a name such as lyrical; default:
+                                           $ROS_DISTRO, else the ROS installed in /opt/ros)
                                            set up an existing ROS workspace in place
   roboforge add <module>... [--dir D]      mix modules into an existing project
   roboforge remove <module>... [--dir D]   take modules out again
@@ -227,6 +229,15 @@ fn main() {
                 println!("{:<13} {}\n{:<13} {}", p.id, p.name, "", p.summary);
             }
         }
+        "distros" => {
+            let defaults: Vec<String> = [1, 2].iter().filter_map(|v| cat.default_ros(*v)).map(|c| c.id.clone()).collect();
+            for c in cat.components.iter().filter(|c| c.distro.is_some()) {
+                let mark = if defaults.contains(&c.id) { " (default)" } else { "" };
+                let at = c.system.as_deref().map_or("RoboStack (install with Sync SDKs)".to_string(), |p| format!("installed at {p}"));
+                println!("{:<16} {}{mark}
+{:<16} {at}", c.id, c.name, "");
+            }
+        }
         "modules" => {
             let mut cats: Vec<&str> = reg.modules.iter().map(|m| m.def.category.as_str()).collect();
             cats.sort_unstable();
@@ -240,7 +251,7 @@ fn main() {
             }
         }
         "new" => {
-            let ros = flag(&mut args, "--ros").unwrap_or_else(|| "jazzy".into());
+            let ros = flag(&mut args, "--ros");
             let name = flag(&mut args, "--name");
             let with = flag(&mut args, "--with");
             let modules = flag(&mut args, "--modules");
@@ -248,8 +259,7 @@ fn main() {
             if args.len() != 2 {
                 die("usage: roboforge new <preset> <dir> [--name N] [--ros DISTRO] [--modules a,b] [--with sdk,sdk]");
             }
-            let mut sel = preset_selection(&args[0], &format!("ros2-{ros}"))
-                .unwrap_or_else(|| die(format!("unknown preset {} (see: roboforge presets)", args[0])));
+            let mut sel = preset_selection(&cat, &args[0], ros.as_deref()).unwrap_or_else(|e| die(e));
             let add = |list: &mut Vec<String>, extra: Option<String>| {
                 for x in extra.iter().flat_map(|w| w.split(',')).filter(|s| !s.is_empty()) {
                     if !list.iter().any(|c| c == x) {
@@ -273,10 +283,12 @@ fn main() {
             println!("Next: cd {} && roboforge sync", dir.display());
         }
         "init" => {
-            let ros = flag(&mut args, "--ros").unwrap_or_else(|| "jazzy".into());
+            let ros = match flag(&mut args, "--ros") {
+                Some(r) => cat.ros_id(&r).unwrap_or_else(|e| die(e)),
+                None => cat.default_ros(2).map(|c| c.id.clone()).unwrap_or_else(|| die("the catalog has no ROS 2 distro")),
+            };
             let name = flag(&mut args, "--name").unwrap_or_default();
             let dir = abs(args.first().map(String::as_str).unwrap_or("."));
-            let ros = if ros == "noetic" { "ros1-noetic".to_string() } else { format!("ros2-{ros}") };
             let proj = adopt(&home, &cat, &reg, &dir, &name, &ros).unwrap_or_else(|e| die(e));
             let pkgs = ros_packages(&dir);
             println!("Set up {} as project {} on {ros}. Your packages were not touched ({} found{}).", dir.display(), proj.name, pkgs.len(),

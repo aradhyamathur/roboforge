@@ -51,15 +51,25 @@ pub struct Selection {
     pub ros_workspace: Option<String>,
 }
 
-/// Build a selection from a preset. `ros2` is the ROS 2 distro component to
-/// use when the preset wants ROS 2.
-pub fn preset_selection(preset: &str, ros2: &str) -> Option<Selection> {
-    PRESETS.iter().find(|p| p.id == preset).map(|p| Selection {
-        ros: match p.ros {
-            "ros2" => Some(ros2.to_string()),
-            "ros1" => Some("ros1-noetic".to_string()),
-            _ => None,
-        },
+/// Build a selection from a preset. `ros` is the ROS distro asked for (a
+/// component id or a distro name); it is used when the preset wants that
+/// ROS version, and the catalog's default for the version otherwise.
+pub fn preset_selection(cat: &Catalog, preset: &str, ros: Option<&str>) -> Result<Selection, String> {
+    let p = PRESETS.iter().find(|p| p.id == preset).ok_or_else(|| format!("unknown preset {preset} (see: roboforge presets)"))?;
+    let want = match p.ros {
+        "ros2" => Some(2),
+        "ros1" => Some(1),
+        _ => None,
+    };
+    let ros = match want {
+        None => None,
+        Some(v) => {
+            let asked = ros.map(|r| cat.ros_id(r)).transpose()?.filter(|id| cat.get(id).and_then(|c| c.ros_version) == Some(v));
+            Some(asked.or_else(|| cat.default_ros(v).map(|c| c.id.clone())).ok_or_else(|| format!("the catalog has no ROS {v} distro"))?)
+        }
+    };
+    Ok(Selection {
+        ros,
         modules: p.modules.iter().map(|s| s.to_string()).collect(),
         components: p.components.iter().map(|s| s.to_string()).collect(),
         ros_workspace: None,

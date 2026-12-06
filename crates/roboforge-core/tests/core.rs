@@ -31,7 +31,7 @@ fn embedded_catalog_and_modules_are_valid() {
     reg.validate(&cat).unwrap();
     assert!(reg.modules.len() >= 15);
     for p in PRESETS {
-        let s = preset_selection(p.id, "ros2-jazzy").unwrap();
+        let s = preset_selection(&cat, p.id, Some("ros2-jazzy")).unwrap();
         let comps = components_for(&cat, &reg, &s).unwrap_or_else(|e| panic!("preset {}: {e}", p.id));
         resolve(&cat, &comps).unwrap_or_else(|e| panic!("preset {}: {e}", p.id));
     }
@@ -228,7 +228,7 @@ fn every_preset_generates_a_loadable_project() {
     let out = tmp("gen-out");
     for p in PRESETS {
         let dir = out.join(p.id);
-        let s = preset_selection(p.id, "ros2-jazzy").unwrap();
+        let s = preset_selection(&cat, p.id, Some("ros2-jazzy")).unwrap();
         let proj = generate(&home, &cat, &reg, &dir, &format!("Demo {}", p.id), &s).unwrap();
         let loaded = Project::load(&dir).unwrap();
         assert_eq!(loaded.run.len(), proj.run.len());
@@ -566,4 +566,68 @@ fn sdk_stacks_scaffold_and_are_recognised() {
     assert_eq!(cmds, ["python3 -m roboforge run app.yaml", "python3 mission.py"]);
     assert!(cfg.steps[1].wait > 0 && !cfg.steps[1].after_exit, "the app keeps running, so the mission starts after a pause");
     let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn ros_distros_come_from_one_table() {
+    let cat = Catalog::embedded();
+    for (id, v) in [("ros1-noetic", 1), ("ros2-humble", 2), ("ros2-jazzy", 2), ("ros2-kilted", 2), ("ros2-lyrical", 2), ("ros2-rolling", 2)] {
+        let c = cat.get(id).unwrap_or_else(|| panic!("{id} missing"));
+        assert_eq!(c.ros_version, Some(v));
+        assert_eq!(c.group.as_deref(), Some("ros"));
+        let conda = c.conda.as_ref().unwrap();
+        let d = c.distro.as_deref().unwrap();
+        assert_eq!(conda.channels, vec![format!("robostack-{d}")]);
+        assert!(conda.specs.contains(&format!("ros-{d}-desktop")), "{id}: {:?}", conda.specs);
+    }
+    assert_eq!(cat.ros_id("lyrical").unwrap(), "ros2-lyrical");
+    assert_eq!(cat.ros_id("ros1-noetic").unwrap(), "ros1-noetic");
+    assert!(cat.ros_id("nosuch").unwrap_err().contains("lyrical"));
+    // Without a system install the catalog default wins; a sourced distro beats it.
+    assert_eq!(cat.default_ros_with(2, None).unwrap().id, "ros2-jazzy");
+    assert_eq!(cat.default_ros_with(1, None).unwrap().id, "ros1-noetic");
+    assert_eq!(cat.default_ros_with(2, Some("humble")).unwrap().id, "ros2-humble");
+    assert_eq!(cat.default_ros_with(2, Some("noetic")).unwrap().id, "ros2-jazzy");
+    // Expanding twice adds nothing; an explicit component overrides the recipe.
+    let mut again = cat.clone();
+    again.expand_ros_distros();
+    assert_eq!(again.components.len(), cat.components.len());
+    let text = roboforge_core::catalog::EMBEDDED.replace(r#""components": ["#, r#""components": [{"id": "ros2-kilted", "name": "Mine", "category": "ros", "version": "kilted", "group": "ros", "distro": "kilted", "ros_version": 2},"#);
+    let mut own: Catalog = serde_json::from_str(&text).unwrap();
+    own.expand_ros_distros();
+    own.validate().unwrap();
+    assert_eq!(own.get("ros2-kilted").unwrap().name, "Mine");
+}
+
+#[test]
+fn system_ros_installs_are_found_and_preferred() {
+    let root = tmp("opt-ros");
+    let mk = |name: &str, v: u8| {
+        let d = root.join(name);
+        std::fs::create_dir_all(d.join("share/ros_environment/environment")).unwrap();
+        std::fs::write(d.join("setup.bash"), "").unwrap();
+        std::fs::write(d.join("share/ros_environment/environment/1.ros_version.sh"), format!("# generated\n\nexport ROS_VERSION={v}\n")).unwrap();
+    };
+    mk("lyrical", 2);
+    mk("rolling", 2);
+    mk("mirage", 2); // a distro newer than the catalog
+    std::fs::create_dir_all(root.join("not-a-ros")).unwrap();
+    let mut cat = Catalog::embedded();
+    cat.detect_system_ros(&[root.clone()]);
+    cat.validate().unwrap();
+    assert_eq!(cat.get("ros2-lyrical").unwrap().system.as_deref(), Some(root.join("lyrical").to_str().unwrap()));
+    assert!(cat.get("ros2-jazzy").unwrap().system.is_none());
+    let new = cat.get("ros2-mirage").expect("unknown installed distro gets a component");
+    assert_eq!(new.ros_version, Some(2));
+    assert_eq!(new.conda.as_ref().unwrap().specs[0], "ros-mirage-desktop");
+    assert!(cat.get("ros2-not-a-ros").is_none());
+    // Installed beats the catalog default; an LTS beats rolling and unknown ones.
+    assert_eq!(cat.default_ros_with(2, None).unwrap().id, "ros2-lyrical");
+    assert_eq!(cat.default_ros_with(2, Some("mirage")).unwrap().id, "ros2-mirage");
+    // Presets follow it, and keep an explicitly requested distro of the right version.
+    let s = preset_selection(&cat, "ros1", Some("lyrical")).unwrap();
+    assert_eq!(s.ros.as_deref(), Some("ros1-noetic"));
+    let s = preset_selection(&cat, "navigation", Some("humble")).unwrap();
+    assert_eq!(s.ros.as_deref(), Some("ros2-humble"));
+    assert!(preset_selection(&cat, "mujoco", Some("lyrical")).unwrap().ros.is_none());
 }

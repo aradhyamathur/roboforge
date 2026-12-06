@@ -940,10 +940,13 @@ async function openProject(d) {
   if ((S.tree[key(null, '')] || []).some((e) => e.name === 'README.md')) await openFile(key(null, 'README.md'));
   announceTools();
 }
+// The ROS distro new projects get: $ROS_DISTRO or a system install if any, else the catalog default.
+const defaultRos = (v) => (S.boot.default_ros || {})[v] || '';
+const rosLabel = (c) => c.name + (c.system ? ' (installed)' : '');
 async function openDialog() {
   const input = h('input', { type: 'text', class: 'mono', placeholder: S.boot.default_dir + '/my_robot' });
   const go = guard(async (d) => { if (!d.trim()) return; await openProject(d); close(); });
-  const rosSel = h('select', {}, S.boot.catalog.components.filter((c) => c.category === 'ros').map((c) => h('option', { value: c.id, selected: c.id === 'ros2-jazzy' }, c.name)));
+  const rosSel = h('select', {}, S.boot.catalog.components.filter((c) => c.category === 'ros').map((c) => h('option', { value: c.id, selected: c.id === defaultRos(2) }, rosLabel(c))));
   const init = guard(async () => { if (!input.value.trim()) return; const p = await api('project/init', { dir: input.value, ros: rosSel.value }); close(); S.boot = await api('boot'); await openProject(p.dir); });
   const body = [h('label', { class: 'field' }, 'Folder', input), h('p', { class: 'mute' }, 'A project is any folder with a roboforge.json.'),
     h('h3', {}, 'Or set up an existing ROS workspace in place'), h('p', { class: 'mute' }, 'Point at a colcon/catkin workspace (a folder with src/). Only roboforge.json and .roboforge/ are added; your packages are untouched. Modules can be mixed in afterwards.'),
@@ -1050,7 +1053,7 @@ async function newProject() {
   const mods = new Set(), extra = new Set();
   const name = h('input', { type: 'text', id: 'np-name', value: 'my_robot' });
   const loc = h('input', { type: 'text', id: 'np-loc', class: 'mono' });
-  const ros = h('select', { id: 'np-ros' }, h('option', { value: '' }, 'No ROS'), rosComps.map((c) => h('option', { value: c.id }, c.name)));
+  const ros = h('select', { id: 'np-ros' }, h('option', { value: '' }, 'No ROS'), rosComps.map((c) => h('option', { value: c.id }, rosLabel(c))));
   const status = h('div', { class: 'status mute', id: 'np-status', role: 'status' });
   const plan = planStatus(status, 'project/plan');
   const wsMode = h('select', { id: 'np-wsmode' }, h('option', { value: 'new' }, 'New ROS workspace inside the project (ros2_ws/)'), h('option', { value: 'reuse' }, 'Reuse an existing ROS workspace'));
@@ -1067,8 +1070,8 @@ async function newProject() {
     preset.modules.forEach((m) => mods.add(m)); preset.components.forEach((c) => extra.add(c));
     const cur = rosComps.find((c) => c.id === ros.value);
     if (preset.ros === 'none') ros.value = '';
-    else if (preset.ros === 'ros1') ros.value = 'ros1-noetic';
-    else if (!cur || cur.ros_version !== 2) ros.value = 'ros2-jazzy';
+    else if (preset.ros === 'ros1') { if (!cur || cur.ros_version !== 1) ros.value = defaultRos(1); }
+    else if (!cur || cur.ros_version !== 2) ros.value = defaultRos(2);
     modPick.sync(); extraPick.sync(); check();
     cards.replaceChildren(...S.boot.presets.map((p) => h('button', { class: 'card' + (p === preset ? ' on' : ''), role: 'radio', 'data-preset': p.id, 'aria-checked': String(p === preset), onclick: () => { preset = p; apply(); } }, h('strong', {}, p.name), h('span', {}, p.summary))));
   };
@@ -1114,7 +1117,7 @@ async function newProject() {
   };
   const combo = (label, sim, rosOn, mav, robot) => h('button', { class: 'quiet', 'data-combo': label, onclick: () => {
     sk.on.checked = true; sk.sim.value = sim; sk.mav.value = mav; if (robot) sk.robot.value = robot;
-    if (rosOn && (!ros.value || ros.value.startsWith('ros1'))) ros.value = 'ros2-jazzy'; if (!rosOn) ros.value = '';
+    if (rosOn && (!ros.value || ros.value.startsWith('ros1'))) ros.value = defaultRos(2); if (!rosOn) ros.value = '';
     stackSync(); check(); } }, label);
   for (const el of [sk.on, sk.sim, sk.robot, sk.model, sk.mav, sk.lang]) el.addEventListener('input', stackSync);
   ros.addEventListener('change', () => { check(); stackSync(); });
